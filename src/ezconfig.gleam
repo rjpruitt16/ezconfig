@@ -22,6 +22,8 @@ pub type ApiConfig {
     // Requests per second
     max_concurrent: Int,
     // Maximum concurrent requests
+    account_queue_enabled: Bool,
+    // Enable per-API-key account queues (DDoS protection: whitelist only)
     notes: String,
   )
 }
@@ -32,17 +34,18 @@ fn api_configs() -> Dict(String, ApiConfig) {
   dict.from_list([
     #(
       "api.openai.com",
-      ApiConfig(60, 10, "Tier 1: 60 req/min = 1 req/sec, but bursts allowed"),
+      ApiConfig(60, 10, True, "Tier 1: 60 req/min = 1 req/sec, but bursts allowed"),
     ),
     #(
       "api.anthropic.com",
-      ApiConfig(50, 5, "Claude API rate limits"),
+      ApiConfig(50, 5, True, "Claude API rate limits"),
     ),
     #(
       "api.stripe.com",
       ApiConfig(
         100,
         20,
+        True,
         "Stripe has high rate limits, can handle concurrent requests well",
       ),
     ),
@@ -51,52 +54,53 @@ fn api_configs() -> Dict(String, ApiConfig) {
       ApiConfig(
         10,
         3,
+        True,
         "GitHub API: 5000 req/hour = ~1.4 req/sec, be conservative",
       ),
     ),
     #(
       "api.twitter.com",
-      ApiConfig(15, 5, "Twitter API v2 rate limits vary by endpoint"),
+      ApiConfig(15, 5, True, "Twitter API v2 rate limits vary by endpoint"),
     ),
     #(
       "graph.facebook.com",
-      ApiConfig(200, 10, "Facebook Graph API has high limits"),
+      ApiConfig(200, 10, True, "Facebook Graph API has high limits"),
     ),
     #(
       "www.googleapis.com",
-      ApiConfig(10, 5, "Google APIs vary widely, this is conservative default"),
+      ApiConfig(10, 5, True, "Google APIs vary widely, this is conservative default"),
     ),
     #(
       "slack.com",
-      ApiConfig(1, 1, "Slack webhooks: 1 req/sec tier limit"),
+      ApiConfig(1, 1, True, "Slack webhooks: 1 req/sec tier limit"),
     ),
     #(
       "discord.com",
-      ApiConfig(50, 10, "Discord API has generous rate limits"),
+      ApiConfig(50, 10, True, "Discord API has generous rate limits"),
     ),
     #(
       "api.sendgrid.com",
-      ApiConfig(10, 5, "SendGrid email API"),
+      ApiConfig(10, 5, True, "SendGrid email API"),
     ),
     #(
       "api.twilio.com",
-      ApiConfig(20, 5, "Twilio messaging API"),
+      ApiConfig(20, 5, True, "Twilio messaging API"),
     ),
     #(
       "api.hubspot.com",
-      ApiConfig(10, 3, "HubSpot CRM API: 100 req/10sec = 10 req/sec"),
+      ApiConfig(10, 3, True, "HubSpot CRM API: 100 req/10sec = 10 req/sec"),
     ),
     #(
       "api.notion.com",
-      ApiConfig(3, 2, "Notion API: 3 req/sec rate limit"),
+      ApiConfig(3, 2, True, "Notion API: 3 req/sec rate limit"),
     ),
     #(
       "api.airtable.com",
-      ApiConfig(5, 2, "Airtable API: 5 req/sec rate limit"),
+      ApiConfig(5, 2, True, "Airtable API: 5 req/sec rate limit"),
     ),
     #(
       "shopify.com",
-      ApiConfig(2, 2, "Shopify REST API: 2 req/sec (burst 40)"),
+      ApiConfig(2, 2, True, "Shopify REST API: 2 req/sec (burst 40)"),
     ),
   ])
 }
@@ -125,6 +129,14 @@ pub fn get_max_concurrent(domain: String) -> Option(Int) {
 /// Get all configured domains
 pub fn list_domains() -> List(String) {
   dict.keys(api_configs())
+}
+
+/// Check if account queues (per-user, per-key) are enabled for a domain
+pub fn account_queue_enabled(domain: String) -> Bool {
+  case get_config(domain) {
+    option.Some(config) -> config.account_queue_enabled
+    option.None -> False
+  }
 }
 
 /// Check if a domain has a configuration
